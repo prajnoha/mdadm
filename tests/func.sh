@@ -417,19 +417,21 @@ do_setup() {
 	devlist=
 	if [ "$DEVTYPE" == "disk" ]
 	then
-		if [ ! -z "$disks" ]
+		if [ -z "$disks" ]
 		then
-			for d in $(seq 0 ${#disks[@]})
-			do
-				eval "dev$d=${disks[$d]}"
-				eval devlist=\"\$devlist \$dev$d\"
-				eval devlist$d=\"\$devlist\"
-			done
-			$mdadm --zero ${disks[@]} &> /dev/null
-		else
 			echo "Forget to provide physical devices for disk mode."
 			exit 1
 		fi
+		if [ ${#disks[@]} -lt $dev_count ]
+		then
+			echo "Disk mode needs $dev_count devices, got ${#disks[@]}."
+			exit 1
+		fi
+		for d in $(seq 0 $((${#disks[@]} - 1)))
+		do
+			eval "dev$d=${disks[$d]}"
+		done
+		$mdadm --zero ${disks[@]} &> /dev/null
 	fi
 	for ((d = 0; d < dev_count; d++))
 	do

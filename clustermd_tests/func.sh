@@ -64,7 +64,7 @@ fetch_devlist()
 		sbd -d $i dump &> /dev/null
 		[ $? -eq '0' ] && devlist=(${devlist[@]#$i})
 	done
-	for i in $(seq 0 ${#devlist[@]})
+	for i in $(seq 0 $((${#devlist[@]} - 1)))
 	do
 		eval "dev$i=${devlist[$i]}"
 	done
