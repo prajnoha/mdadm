@@ -525,8 +525,8 @@ check() {
 		echo 200000 > /proc/sys/dev/raid/speed_limit_max
 		sleep 0.1
 		iterations=0
-		# Wait 10 seconds for one of the actions appears in sync_action.
-		while [ $iterations -le 10 ]
+		# Wait 10 seconds for one of the actions to appear in sync_action.
+		while [ $iterations -lt 5 ]
 		do
 			sync_action=$(grep -Ec '(resync|recovery|reshape|check|repair) *=' /proc/mdstat || true)
 			if (( "$sync_action" == 0 )); then
@@ -537,7 +537,9 @@ check() {
 				break
 			fi
 		done
-		echo "Reshape has not started after 10 seconds"
+		if [ $iterations -ge 5 ]; then
+			echo "Reshape has not started after 10 seconds"
+		fi
 
 		# Now let's wait for reshape to finish.
 		echo "Waiting for grow-continue to finish"
