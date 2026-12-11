@@ -72,9 +72,11 @@ save_log() {
 	echo "## $HOSTNAME: saving proc mdstat." >> $logdir/$logfile
 	cat /proc/mdstat >> $logdir/$logfile
 	array=($(mdadm -Ds | cut -d' ' -f2))
-	[ "$1" == "fail" ] &&
+	if [ "$status" == "fail" ]
+	then
 		fail "FAILED"
 		echo " - see $logdir/$_basename.log and $logdir/$logfile for details"
+	fi
 	if [ $DEVTYPE == 'lvm' ]
 	then
 		# not supported lvm type yet
