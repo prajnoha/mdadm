@@ -167,6 +167,13 @@ addition to the exit status, so recoverable UBSan errors are caught as well. Thi
 enabled automatically when the installed `mdadm` under test is linked with a sanitizer
 runtime.
 
+`tests/99sanitizer` demonstrates this check. It is skipped by default and, when enabled,
+prints a report and exits successfully on purpose, so it ends as `FAILED - SANITIZER`:
+```
+MDADM_TEST_SANITIZER=ubsan ./test --tests=99sanitizer
+```
+Use `MDADM_TEST_SANITIZER=asan` for the AddressSanitizer variant.
+
 # Installing mdadm
 
 Before installing mdadm, it is advised to uninstall vendor-provided packages (mdadm.deb, mdadm.rpm

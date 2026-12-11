@@ -1,0 +1,44 @@
+# Showcase for sanitizer error detection in the test suite.
+#
+# The test prints a synthetic sanitizer report and exits successfully.  The
+# suite checks the test log in addition to the exit status, so it reports
+# "FAILED - SANITIZER" and saves the log with the normal failure logs.
+# That failure is the expected outcome: this is a demonstration, not a
+# regular test.
+#
+# The test is skipped by default so that it does not disturb normal runs.
+# It needs a sanitizer build because the suite only scans the log when the
+# mdadm under test is linked with a sanitizer runtime:
+#
+#   make clean
+#   make SANITIZER=asan
+#   make install
+#   MDADM_TEST_SANITIZER=ubsan ./test --tests=99sanitizer
+#   MDADM_TEST_SANITIZER=asan  ./test --tests=99sanitizer
+#
+# To try it without installing a sanitizer build, force the detection:
+#
+#   sanitizer_build=yes MDADM_TEST_SANITIZER=ubsan ./test --tests=99sanitizer
+
+[ -n "${MDADM_TEST_SANITIZER:-}" ] ||
+	skip "sanitizer showcase, set MDADM_TEST_SANITIZER=ubsan or asan to run it"
+
+sanitizer_build_detected ||
+	skip "the installed mdadm is not linked with a sanitizer runtime"
+
+case $MDADM_TEST_SANITIZER in
+ubsan)
+	# UBSan recovers by default: the error is reported and the process
+	# still exits successfully, so the exit status alone cannot catch it.
+	echo "runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'" >&2
+	;;
+asan)
+	# Simulate a recoverable AddressSanitizer error (ASAN_OPTIONS=halt_on_error=0).
+	echo "==1==ERROR: AddressSanitizer: heap-use-after-free on address 0x000000000000" >&2
+	;;
+*)
+	skip "MDADM_TEST_SANITIZER must be ubsan or asan, not '$MDADM_TEST_SANITIZER'"
+	;;
+esac
+
+echo "test exits with status 0; the suite should still report FAILED - SANITIZER"
