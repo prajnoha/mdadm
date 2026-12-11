@@ -192,7 +192,7 @@ do_test() {
 			_fail=0
 		else
 			if [ $exit_code -eq $SKIP ]; then
-				warn "skipping"
+				warn "skipping\n"
 				save_log
 				_fail=0
 			else
