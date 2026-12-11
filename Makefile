@@ -150,6 +150,67 @@ endif
 
 LDFLAGS ?= -pie -Wl,-z,now,-z,noexecstack
 
+# Sanitizer support.  SANITIZER is a comma or space separated list of asan and
+# ubsan.
+#
+# AddressSanitizer errors abort the process by default and UBSan errors are
+# reported while the program keeps running.  AddressSanitizer checks are built
+# recoverable whenever the compiler supports it, so that a run time
+# ASAN_OPTIONS=halt_on_error=0 can continue without a rebuild.  The runtime
+# still aborts by default, so a sanitizer build stays strict unless recovery is
+# requested explicitly.  Recovery is not guaranteed for every error: stack
+# overflow, crashes and allocator failures stay fatal anyway.
+#
+# LeakSanitizer is provided by the AddressSanitizer runtime, so there is no
+# separate option for it.  Use ASAN_OPTIONS=detect_leaks=0 at run time if the
+# leak check is not wanted.
+comma := ,
+SANITIZER_LIST := $(subst $(comma), ,$(SANITIZER))
+SANITIZER_KNOWN := asan ubsan
+ifneq ($(filter-out $(SANITIZER_KNOWN),$(SANITIZER_LIST)),)
+$(error Unsupported SANITIZER value(s): $(filter-out $(SANITIZER_KNOWN),$(SANITIZER_LIST)))
+endif
+
+# Older compilers do not necessarily know every sanitizer related flag, so
+# probe each optional flag before using it.  The probe links a small program
+# so that a missing sanitizer runtime is detected as well.
+sanitize_flag_supported = $(shell printf 'int main(void) { return 0; }\n' | \
+	$(CC) $(1) -x c - -o /dev/null > /dev/null 2>&1 && echo yes)
+
+ifneq ($(filter asan,$(SANITIZER_LIST)),)
+ifeq ($(call sanitize_flag_supported,-fsanitize=address),)
+$(error $(CC) does not support -fsanitize=address)
+endif
+SANFLAGS += -fsanitize=address
+# Build recoverable checks so that ASAN_OPTIONS=halt_on_error=0 works without
+# a rebuild; the run time still aborts by default.  AddressSanitizer recovery
+# is a relatively recent compiler feature, so keep older compilers on their
+# default and warn instead of failing the build.
+ifeq ($(call sanitize_flag_supported,-fsanitize-recover=address),)
+$(warning $(CC) does not support -fsanitize-recover=address; ASAN_OPTIONS=halt_on_error=0 will not work)
+else
+SANFLAGS += -fsanitize-recover=address
+endif
+endif
+ifneq ($(filter ubsan,$(SANITIZER_LIST)),)
+ifeq ($(call sanitize_flag_supported,-fsanitize=undefined),)
+$(error $(CC) does not support -fsanitize=undefined)
+endif
+SANFLAGS += -fsanitize=undefined
+endif
+ifneq ($(SANFLAGS),)
+ifneq ($(call sanitize_flag_supported,-fno-omit-frame-pointer),)
+SANFLAGS += -fno-omit-frame-pointer
+endif
+SANFLAGS += -g
+# Instrumentation changes inlining and may expose warnings that are not
+# fatal in a normal build.  Keep them visible, but do not fail a sanitizer
+# build because of them.
+SANFLAGS += -Wno-error
+CFLAGS += $(SANFLAGS)
+LDFLAGS += $(SANFLAGS)
+endif
+
 LDLIBS = -ldl
 
 # To explicitly disable libudev, set -DNO_LIBUDEV in CXFLAGS

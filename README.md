@@ -117,6 +117,43 @@ Additionally, the `EXTRAVERSION` variable can be set to build with user-friendly
 useful when customizing mdadm builds or labeling some instance in between major releases,
 e.g. `make EXTRAVERSION="custom-label"`.
 
+# Sanitizer builds
+
+mdadm can be built with the sanitizers supported by the compiler in use.
+Use the `SANITIZER` variable with a comma or space separated list of `asan`
+and `ubsan`:
+- Run `make SANITIZER=asan` to build with AddressSanitizer, including LeakSanitizer.
+- Run `make SANITIZER=ubsan` to build with UndefinedBehaviorSanitizer.
+- Run `make SANITIZER=asan,ubsan` to combine sanitizers.
+
+Use `make clean` before changing the sanitizer selection so that all objects are rebuilt with
+the new flags. Leak checking is part of the AddressSanitizer runtime; set
+`ASAN_OPTIONS=detect_leaks=0` at run time to disable it.
+
+AddressSanitizer errors abort the process by default; UBSan reports the error and continues by
+default. AddressSanitizer checks are built recoverable whenever the compiler supports
+`-fsanitize-recover=address`, so recovery can be requested at run time without rebuilding:
+```
+ASAN_OPTIONS=halt_on_error=0 ./test
+```
+The runtime still aborts by default, so a sanitizer build remains strict unless recovery is
+asked for explicitly. Nothing has to be selected at build time, and UBSan needs no extra flag
+because it is recoverable already. To make UBSan abort instead, use
+`UBSAN_OPTIONS=halt_on_error=1` at run time, or `CXFLAGS=-fno-sanitize-recover=undefined` at
+build time.
+
+Leak reports are produced when the process exits and are not affected by `halt_on_error`; add
+`exitcode=0` to `ASAN_OPTIONS` (or `LSAN_OPTIONS`) if a leak should not change the exit status
+either. Recovery is not guaranteed for every AddressSanitizer error: stack overflow, crashes
+and allocator failures stay fatal, and continuing after a memory error can hide real
+corruption.
+
+The Makefile probes compiler support for each sanitizer flag and skips or warns about options
+the compiler does not implement, so older compiler versions can be used. A compiler without
+`-fsanitize-recover=address` still produces a working AddressSanitizer build, but
+`ASAN_OPTIONS=halt_on_error=0` has no effect there. A compiler without support for the
+requested sanitizer itself is reported as an error.
+
 # Installing mdadm
 
 Before installing mdadm, it is advised to uninstall vendor-provided packages (mdadm.deb, mdadm.rpm
