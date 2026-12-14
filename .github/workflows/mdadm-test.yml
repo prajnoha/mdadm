@@ -5,15 +5,15 @@ on:
     branches:
       - test_on_push
     paths:
-      - '*.c'
-      - '*.h'
+      - 'src/*.c'
+      - 'src/*.h'
       - 'tests/*'
       - 'test'
       - '.github/workflows/mdadm-test.yml'
   pull_request:
     paths:
-      - '*.c'
-      - '*.h'
+      - 'src/*.c'
+      - 'src/*.h'
       - 'tests/*'
       - 'test'
       - '.github/workflows/mdadm-test.yml'

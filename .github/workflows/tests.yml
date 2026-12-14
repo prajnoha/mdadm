@@ -2,8 +2,8 @@ name: tests
 on:
   pull_request:
     paths:
-      - '*.c'
-      - '*.h'
+      - 'src/*.c'
+      - 'src/*.h'
       - 'tests/*'
       - 'test'
       - '.github/*'
