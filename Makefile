@@ -40,7 +40,7 @@ CLEAN_SUBDIRS = $(SUBDIRS) tests
 CXFLAGS ?=-O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE
 
 ifdef COVERITY
-COVERITY_FLAGS=-include coverity-gcc-hack.h
+COVERITY_FLAGS=-include src/coverity-gcc-hack.h
 endif
 
 ifeq ($(origin CC),default)
@@ -176,9 +176,9 @@ OBJS = mdadm.o config.o policy.o mdstat.o  ReadMe.o uuid.o util.o maps.o lib.o u
 
 CHECK_OBJS = restripe.o uuid.o sysfs.o maps.o lib.o xmalloc.o dlink.o
 
-SRCS =  $(patsubst %.o,%.c,$(OBJS))
+SRCS =  $(patsubst %.o,src/%.c,$(OBJS))
 
-INCL = mdadm.h part.h bitmap.h
+INCL = src/mdadm.h src/part.h src/bitmap.h
 
 MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o config.o mapfile.o mddev.o\
 	policy.o lib.o udev.o \
@@ -187,7 +187,7 @@ MON_OBJS = mdmon.o monitor.o managemon.o uuid.o util.o maps.o mdstat.o sysfs.o c
 	super-ddf.o sha1.o crc32.o msg.o bitmap.o xmalloc.o \
 	platform-intel.o probe_roms.o crc32c.o drive_encryption.o
 
-MON_SRCS = $(patsubst %.o,%.c,$(MON_OBJS))
+MON_SRCS = $(patsubst %.o,src/%.c,$(MON_OBJS))
 
 ALL_TARGETS = $(addprefix all-,$(SUBDIRS))
 CLEAN_TARGETS = $(addprefix clean-,$(CLEAN_SUBDIRS))
@@ -222,7 +222,7 @@ everything: all swap_super raid6check \
 everything-test: all swap_super \
 	mdadm.Os mdadm.O2 man
 
-%.o: %.c
+%.o: src/%.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $(COVERITY_FLAGS) -o $@ -c $<
 
 mdadm : $(OBJS) | check_rundir
@@ -234,18 +234,18 @@ mdadm.Os : $(SRCS) $(INCL) $(SUBST_STAMPS)
 mdadm.O2 : $(SRCS) $(INCL) mdmon.O2 $(SUBST_STAMPS)
 	$(CC) -o mdadm.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -DHAVE_STDINT_H -O2 $(SRCS) $(LDLIBS)
 
-mdmon.O2 : $(MON_SRCS) $(INCL) mdmon.h $(SUBST_STAMPS)
+mdmon.O2 : $(MON_SRCS) $(INCL) src/mdmon.h $(SUBST_STAMPS)
 	$(CC) -o mdmon.O2 $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $(MON_LDFLAGS) -DHAVE_STDINT_H -O2 $(MON_SRCS) $(LDLIBS)
 
 mdmon : $(MON_OBJS) | check_rundir
 	$(CC) $(CFLAGS) $(LDFLAGS) $(MON_LDFLAGS) -o mdmon $(MON_OBJS) $(LDLIBS)
-msg.o: msg.c msg.h
+msg.o: src/msg.h
 
-raid6check : raid6check.o mdadm.h $(CHECK_OBJS)
+raid6check : raid6check.o src/mdadm.h $(CHECK_OBJS)
 	$(CC) $(CXFLAGS) $(LDFLAGS) -o raid6check raid6check.o $(CHECK_OBJS) -lrt
 
-$(OBJS) : $(INCL) mdmon.h
-$(MON_OBJS) : $(INCL) mdmon.h
+$(OBJS) : $(INCL) src/mdmon.h
+$(MON_OBJS) : $(INCL) src/mdmon.h
 
 # The compiled-in values. Each object depends on the stamps of the
 # values it uses, so that "make BINDIR=..." recompiles those objects
@@ -264,8 +264,8 @@ config.o : .subst-DEBIAN
 super0.o super1.o : .subst-DEFAULT_OLD_METADATA
 ReadMe.o : .subst-EXTRAVERSION .subst-VERSION .subst-VERS_DATE
 
-sha1.o : sha1.c sha1.h md5.h
-	$(CC) $(CFLAGS) -DHAVE_STDINT_H -o sha1.o -c sha1.c
+sha1.o : src/sha1.c src/sha1.h src/md5.h
+	$(CC) $(CFLAGS) -DHAVE_STDINT_H -o sha1.o -c $<
 
 install : install-bin install-man install-udev
 
@@ -325,7 +325,7 @@ testdist : everything-test clean
 	./makedist test
 
 TAGS :
-	etags *.h *.c
+	etags src/*.h src/*.c
 
 DISTRO_MAKEFILE := $(wildcard distropkg/Makefile)
 ifdef DISTRO_MAKEFILE
