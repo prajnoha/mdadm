@@ -1,6 +1,3 @@
-/*.o
-/.subst-*
-/mdadm
 /man/mdadm.8
 /man/mdadm.conf.5
 /man/*.man
@@ -8,6 +5,15 @@
 /misc/mdcheck
 /misc/mdadm-testsuite
 /misc/.subst-*
+/src/*.o
+/src/.subst-*
+/src/mdadm
+/src/mdadm.O2
+/src/mdadm.Os
+/src/mdmon
+/src/mdmon.O2
+/src/raid6check
+/src/swap_super
 /systemd/mdadm-grow-continue@.service
 /systemd/mdadm-last-resort@.service
 /systemd/mdadm.shutdown
@@ -23,10 +29,4 @@
 /udev/.subst-*
 /mdadm.udeb
 /mdassemble
-/mdmon
-/swap_super
-/mdadm.O2
-/mdadm.Os
 /mdassemble.auto
-/mdmon.O2
-/raid6check
