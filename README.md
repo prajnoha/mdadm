@@ -154,6 +154,19 @@ the compiler does not implement, so older compiler versions can be used. A compi
 `ASAN_OPTIONS=halt_on_error=0` has no effect there. A compiler without support for the
 requested sanitizer itself is reported as an error.
 
+Install the sanitized build before running the test suite, as the tests use the system mdadm:
+```
+make clean
+make SANITIZER=asan
+make install
+./test
+```
+Tests that produce a sanitizer report are marked as `FAILED - SANITIZER` and use the same
+logs as a normal failure (`<test>.log` and `fail<test>.log`). The test log is checked in
+addition to the exit status, so recoverable UBSan errors are caught as well. This check is
+enabled automatically when the installed `mdadm` under test is linked with a sanitizer
+runtime.
+
 # Installing mdadm
 
 Before installing mdadm, it is advised to uninstall vendor-provided packages (mdadm.deb, mdadm.rpm

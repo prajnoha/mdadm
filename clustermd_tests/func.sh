@@ -237,7 +237,12 @@ restore_selinux() {
 save_log()
 {
 	status=$1
-	logfile="$status""$_basename".log
+	# A sanitizer failure uses the same logs as a normal failure; only the
+	# status line differs.
+	case $status in
+	fail|sanitizer) logfile="fail$_basename.log" ;;
+	*) logfile="$_basename.log" ;;
+	esac
 
 	# stderr is only present after the mdadm wrapper ran.
 	[ -f $targetdir/stderr ] && cat $targetdir/stderr >> $targetdir/log
@@ -268,9 +273,40 @@ save_log()
 			echo "##$ip: no array assembled!" >> $logdir/$logfile
 		fi
 	done
-	[ "$1" == "fail" ] &&
-		echo "See $logdir/$_basename.log and $logdir/$logfile for details"
+	if [ "$status" == "fail" -o "$status" == "sanitizer" ]
+	then
+		if [ "$status" == "sanitizer" ]
+		then
+			fail "FAILED - SANITIZER"
+		else
+			fail "FAILED"
+		fi
+		echo " - see $logdir/$_basename.log and $logdir/$logfile for details"
+	fi
 	stop_md all
+}
+
+# Check whether the installed mdadm under test is linked with a sanitizer
+# runtime.  Results are cached because the test suite always runs this binary.
+sanitizer_build_detected() {
+	if [ -z "${sanitizer_build:-}" ]; then
+		if ldd "$mdadm" 2> /dev/null |
+			grep -Eq 'lib(asan|ubsan|tsan|lsan)\.so'; then
+			sanitizer_build=yes
+		else
+			sanitizer_build=no
+		fi
+	fi
+	[ "$sanitizer_build" == "yes" ]
+}
+
+# Return success if this is a sanitizer build and the output of the last test
+# contains a sanitizer report.
+sanitizer_error_detected() {
+	sanitizer_build_detected || return 1
+	grep -Eq \
+		'(AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer|runtime error:)' \
+		"$targetdir/log" "$targetdir/stderr" 2> /dev/null
 }
 
 do_setup()

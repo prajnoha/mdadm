@@ -150,6 +150,7 @@ do_test() {
 
 	local start_sec=$(date +%s)
 	local exit_code
+	local sanitizer_error=0
 
 	if [ -f "$_script" ]
 	then
@@ -167,6 +168,10 @@ do_test() {
 		echo "Preparing $_script (cleanup log: $logdir/cleanup-$_basename.log)"
 		rm -f $targetdir/stderr
 		( set -x; do_clean ) > "$logdir/cleanup-$_basename.log" 2>&1
+		# do_clean runs mdadm through the wrapper, which leaves its
+		# stderr in $targetdir/stderr.  Drop that so the sanitizer
+		# check only looks at the output of the test itself.
+		rm -f $targetdir/stderr
 		# source script in a subshell, so it has access to our
 		# namespace, but cannot change it.
 		control_system_speed_limit
@@ -176,7 +181,10 @@ do_test() {
 		# would keep running after a command failed.
 		( set -ex ; . $_script ) &> $targetdir/log
 		exit_code=$?
-		if [ $exit_code -eq 0 ]
+		if sanitizer_error_detected; then
+			sanitizer_error=1
+		fi
+		if [ $exit_code -eq 0 -a $sanitizer_error -eq 0 ]
 		then
 			print_time_elapsed $start_sec
 			if [ -f "${_script}.inject_error" ]; then
@@ -191,13 +199,17 @@ do_test() {
 			succeed "succeeded\n"
 			_fail=0
 		else
-			if [ $exit_code -eq $SKIP ]; then
+			if [ $exit_code -eq $SKIP -a $sanitizer_error -eq 0 ]; then
 				warn "skipping\n"
 				save_log
 				_fail=0
 			else
 				print_time_elapsed $start_sec
-				save_log fail
+				if [ $sanitizer_error -eq 1 ]; then
+					save_log sanitizer
+				else
+					save_log fail
+				fi
 				_fail=1
 				if [ "$_broken" == "1" ]; then
 					echo "  (KNOWN BROKEN TEST: $_broken_msg)"
