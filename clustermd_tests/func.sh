@@ -239,7 +239,8 @@ save_log()
 	status=$1
 	logfile="$status""$_basename".log
 
-	cat $targetdir/stderr >> $targetdir/log
+	# stderr is only present after the mdadm wrapper ran.
+	[ -f $targetdir/stderr ] && cat $targetdir/stderr >> $targetdir/log
 	cp $targetdir/log $logdir/$_basename.log
 
 	for ip in $NODE1 $NODE2

@@ -65,7 +65,9 @@ save_log() {
 	status=$1
 	logfile="$status""$_basename".log
 
-	cat $targetdir/stderr >> $targetdir/log
+	# stderr is only present after an mdadm wrapper call.  A test that
+	# does not run mdadm at all must not make this fail.
+	[ -f $targetdir/stderr ] && cat $targetdir/stderr >> $targetdir/log
 	cp $targetdir/log $logdir/$_basename.log
 	echo "## $HOSTNAME: saving dmesg." >> $logdir/$logfile
 	dmesg -c >> $logdir/$logfile
