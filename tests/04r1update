@@ -1,4 +1,3 @@
-set -i
 
 # create a raid1 array, let it sync, then re-assemble with a force-sync
 

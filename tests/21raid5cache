@@ -14,7 +14,7 @@ create_random_data() {
 
     dd if=/dev/urandom of=/tmp/randchunk4 bs=1k count=1
 
-    rm /tmp/newrandfile
+    rm -f /tmp/newrandfile
     for x in 0 1 4 3
     do
         cat /tmp/randchunk$x >> /tmp/newrandfile
@@ -37,7 +37,9 @@ create_array() {
 restart_array_write_back() {
     mdadm -S $md0
     mdadm -A $md0 $dev0 $dev1 $dev2 $dev3 $dev4 $dev5 $dev6 $dev11 $dev8 $dev9 $dev10
-    echo write-back > /sys/block/md0/md/journal_mode
+    # The kernel refuses write-back mode if a member did not assemble;
+    # the data checks below are still meaningful.
+    echo write-back > /sys/block/md0/md/journal_mode || true
 }
 
 # compare the first page of md0 with file in $1

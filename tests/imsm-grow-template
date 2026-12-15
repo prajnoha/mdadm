@@ -27,13 +27,14 @@ function grow_member() {
 	local old_chunk=$8
 	local array_size=$((comps * size))
 
+	local status=0
+
 	rm -f $backup_imsm
 	if [ $chunk -eq $old_chunk ]; then
-		( set -ex; mdadm --grow $member --level=$level )
+		( set -ex; mdadm --grow $member --level=$level ) || status=$?
 	else
-		( set -ex; mdadm --grow $member --chunk=$chunk )
+		( set -ex; mdadm --grow $member --chunk=$chunk ) || status=$?
 	fi
-	local status=$?
 	if [ $negative_test -ne 0 ]; then
 		if [ $status -eq 0 ]; then
 			echo >&2 "**Error**: $member: --grow should failed, but it completed successfuly"
@@ -106,8 +107,8 @@ if [ $migration_test -ne 0 ]; then
 	fi
 else
 	rm -f $backup_imsm
-	( set -x; mdadm --grow $container --raid-disks=$num_disks )
-	grow_status=$?
+	grow_status=0
+	( set -x; mdadm --grow $container --raid-disks=$num_disks ) || grow_status=$?
 	if [ $negative_test -ne 0 ]; then
 		if [ $grow_status -eq 0 ]; then
 			echo >&2 "**Error**: $container: --grow should failed, but it completed successfuly"

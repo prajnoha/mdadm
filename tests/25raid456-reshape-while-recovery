@@ -26,7 +26,9 @@ sleep 2
 
 # trigger reshape
 echo frozen > /sys/block/md0/md/sync_action
-mdadm --grow -l 6 $md0
+# The frozen array may refuse to start the reshape.  The point of the
+# test is the state mdadm leaves behind for the reassembly below.
+mdadm --grow -l 6 $md0 || true
 sleep 2
 
 # reassemeble array

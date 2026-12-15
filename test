@@ -114,7 +114,7 @@ mdadm() {
 		do
 			[[ $args =~ "/dev/" ]] && {
 				[[ $args =~ "md" ]] ||
-					$mdadm --zero $args > /dev/null
+					$mdadm --zero $args > /dev/null || true
 			}
 		done
 		$mdadm 2> $targetdir/stderr "$@"

@@ -4,8 +4,10 @@
 # test resync and recovery.
 
 # It's just a sanity check. This command shouldn't run successfully
-mdadm -CR $md0 -l 1 -n2 missing missing
-check opposite_result
+if mdadm -CR $md0 -l 1 -n2 missing missing
+then
+	die "creating an array with only missing devices should fail"
+fi
 
 mdadm -CR $md0 -l 1 -n2 $dev0 $dev1
 check resync

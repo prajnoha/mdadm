@@ -30,7 +30,7 @@ test_assemble() {
     then
         echo >&2 "ERROR should return 1 when journal is missing!"; cat /proc/mdstat ; exit 1;
     fi
-    mdadm -S $md0
+    mdadm -S $md0 || true
 
     mdadm -A $md0 $dev0 $dev1 $dev2 $dev3 --force
     check readonly
