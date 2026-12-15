@@ -1,0 +1,2 @@
+The test drives fail_make_request to force I/O failures, so the kernel
+logs errors for the members on purpose.

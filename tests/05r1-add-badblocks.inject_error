@@ -1,0 +1,2 @@
+The test sets the write_error state on a member and writes over the bad
+blocks, so the kernel logs I/O errors for that device on purpose.

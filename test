@@ -434,7 +434,7 @@ main() {
 			do
 				checkscript="${script##*/}"
 				case $script in
-				*.broken)
+				*.broken | *.inject_error)
 					;;
 				*)
 					if grep -q "$checkscript" "$skipcheckfile"; then
