@@ -244,6 +244,23 @@ save_log()
 	*) logfile="$_basename.log" ;;
 	esac
 
+	# Report the status before collecting diagnostics.  The collection
+	# runs mdadm, which can print a sanitizer report to stderr and would
+	# otherwise split the progress line.
+	if [ "$status" == "fail" -o "$status" == "sanitizer" ]
+	then
+		if [ "$status" == "sanitizer" ]
+		then
+			fail "FAILED - SANITIZER"
+		else
+			fail "FAILED"
+		fi
+		echo
+		echo "    test log:    $logdir/$_basename.log"
+		echo "    failure log: $logdir/$logfile"
+		echo "    cleanup log: $logdir/cleanup-$_basename.log"
+	fi
+
 	# stderr is only present after the mdadm wrapper ran.
 	[ -f $targetdir/stderr ] && cat $targetdir/stderr >> $targetdir/log
 	cp $targetdir/log $logdir/$_basename.log
@@ -273,16 +290,6 @@ save_log()
 			echo "##$ip: no array assembled!" >> $logdir/$logfile
 		fi
 	done
-	if [ "$status" == "fail" -o "$status" == "sanitizer" ]
-	then
-		if [ "$status" == "sanitizer" ]
-		then
-			fail "FAILED - SANITIZER"
-		else
-			fail "FAILED"
-		fi
-		echo " - see $logdir/$_basename.log and $logdir/$logfile for details"
-	fi
 	stop_md all
 }
 

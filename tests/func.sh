@@ -70,6 +70,23 @@ save_log() {
 	*) logfile="$_basename.log" ;;
 	esac
 
+	# Report the status before collecting diagnostics.  The collection
+	# runs mdadm, which can print a sanitizer report to stderr and would
+	# otherwise split the progress line.
+	if [ "$status" == "fail" -o "$status" == "sanitizer" ]
+	then
+		if [ "$status" == "sanitizer" ]
+		then
+			fail "FAILED - SANITIZER"
+		else
+			fail "FAILED"
+		fi
+		echo
+		echo "    test log:    $logdir/$_basename.log"
+		echo "    failure log: $logdir/$logfile"
+		echo "    cleanup log: $logdir/cleanup-$_basename.log"
+	fi
+
 	# stderr is only present after an mdadm wrapper call.  A test that
 	# does not run mdadm at all must not make this fail.
 	[ -f $targetdir/stderr ] && cat $targetdir/stderr >> $targetdir/log
@@ -79,16 +96,6 @@ save_log() {
 	echo "## $HOSTNAME: saving proc mdstat." >> $logdir/$logfile
 	cat /proc/mdstat >> $logdir/$logfile
 	array=($(mdadm -Ds | cut -d' ' -f2))
-	if [ "$status" == "fail" -o "$status" == "sanitizer" ]
-	then
-		if [ "$status" == "sanitizer" ]
-		then
-			fail "FAILED - SANITIZER"
-		else
-			fail "FAILED"
-		fi
-		echo " - see $logdir/$_basename.log and $logdir/$logfile for details"
-	fi
 	if [ $DEVTYPE == 'lvm' ]
 	then
 		# not supported lvm type yet
