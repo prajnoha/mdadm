@@ -175,6 +175,16 @@ format_duration() {
 	printf '%d.%ds' $((ms / 1000)) $(((ms % 1000) / 100))
 }
 
+format_elapsed() {
+	local s=$(( $1 / 1000 ))
+
+	if [ $s -ge 60 ]; then
+		printf '%dm%02ds' $((s / 60)) $((s % 60))
+	else
+		printf '%ds' "$s"
+	fi
+}
+
 do_test() {
 	_script=$1
 	_basename=`basename $_script`
@@ -194,10 +204,13 @@ do_test() {
 		if [ -f "${_script}.broken" ]; then
 			_broken=1
 			_broken_msg=$(head -n1 "${_script}.broken" | tr -d '\n')
-			if [ "$skipbroken" == "all" ]; then
-				return
-			elif [ "$skipbroken" == "always" ] &&
-			     [[ "$_broken_msg" == *always* ]]; then
+			if [ "$skipbroken" == "all" ] ||
+			   { [ "$skipbroken" == "always" ] &&
+			     [[ "$_broken_msg" == *always* ]]; }; then
+				print_test_prefix "$test_index" "$test_total" "$label"
+				print_test_duration "-"
+				warn "known broken\n"
+				cnt_broken=$((cnt_broken + 1))
 				return
 			fi
 		fi
@@ -236,18 +249,22 @@ do_test() {
 			[ -f "${_script}.inject_error" ] &&
 				echo "    (dmesg check skipped: test injects errors)"
 			_fail=0
+			cnt_succeeded=$((cnt_succeeded + 1))
 		else
 			if [ $exit_code -eq $SKIP -a $sanitizer_error -eq 0 ]; then
 				print_test_duration "-"
 				warn "skipping\n"
 				save_log
 				_fail=0
+				cnt_skipped=$((cnt_skipped + 1))
 			else
 				print_test_duration "$duration"
 				if [ $sanitizer_error -eq 1 ]; then
 					save_log sanitizer
+					cnt_sanitizer=$((cnt_sanitizer + 1))
 				else
 					save_log fail
+					cnt_failed=$((cnt_failed + 1))
 				fi
 				_fail=1
 				if [ "$_broken" == "1" ]; then
@@ -261,9 +278,13 @@ do_test() {
 
 		[ "$ctrl_c_error" == "1" ] && exit 1
 
-		[ "$_fail" == "1" -a "$exitonerror" == "1" -a "$_broken" == "0" ] && exit 1
-
-		[ "$_fail" == "1" ] && do_test_ret=1
+		if [ "$_fail" == "1" ]; then
+			do_test_ret=1
+			if [ "$exitonerror" == "1" -a "$_broken" == "0" ]; then
+				stop_run=1
+				return
+			fi
+		fi
 	fi
 }
 
@@ -498,6 +519,33 @@ build_test_list() {
 	test_total=${#TEST_SCRIPTS[@]}
 }
 
+plural() {
+	if [ "$1" -eq 1 ]; then
+		echo "$2"
+	else
+		echo "$3"
+	fi
+}
+
+print_summary() {
+	local elapsed=$(( $(now_ms) - run_start_ms ))
+	local summary
+
+	if [ "$test_index" -lt "$test_total" ]; then
+		summary="$test_index of $test_total $(plural $test_total test tests): $cnt_succeeded succeeded, $cnt_skipped skipped"
+	else
+		summary="$test_total $(plural $test_total test tests): $cnt_succeeded succeeded, $cnt_skipped skipped"
+	fi
+	[ $cnt_failed -gt 0 ] &&
+		summary="$summary, $cnt_failed failed"
+	[ $cnt_sanitizer -gt 0 ] &&
+		summary="$summary, $cnt_sanitizer $(plural $cnt_sanitizer 'sanitizer failure' 'sanitizer failures')"
+	[ $cnt_broken -gt 0 ] &&
+		summary="$summary, $cnt_broken known broken"
+
+	printf '\n%s (%s)\n' "$summary" "$(format_elapsed $elapsed)"
+}
+
 main() {
 	print_warning
 	do_setup
@@ -511,12 +559,27 @@ main() {
 	build_test_list
 
 	while true; do
+		run_start_ms=$(now_ms)
 		test_index=0
+		stop_run=0
+		cnt_succeeded=0
+		cnt_skipped=0
+		cnt_failed=0
+		cnt_sanitizer=0
+		cnt_broken=0
+
 		for script in "${TEST_SCRIPTS[@]}"
 		do
 			test_index=$((test_index + 1))
 			do_test "$script"
+			if [ "$stop_run" == "1" ]; then
+				break
+			fi
 		done
+
+		print_summary
+
+		[ "$stop_run" == "1" ] && break
 
 		let loop=$loop-1
 		if [ "$loop" == "0" ]; then
