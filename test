@@ -149,6 +149,7 @@ do_test() {
 	_broken=0
 
 	local start_sec=$(date +%s)
+	local exit_code
 
 	if [ -f "$_script" ]
 	then
@@ -170,7 +171,12 @@ do_test() {
 		# namespace, but cannot change it.
 		control_system_speed_limit
 		echo -ne "$_script... "
-		if ( set -ex ; . $_script ) &> $targetdir/log
+		# Do not put this in an "if" condition: that would make the
+		# shell ignore "set -e" inside the test (POSIX), so a test
+		# would keep running after a command failed.
+		( set -ex ; . $_script ) &> $targetdir/log
+		exit_code=$?
+		if [ $exit_code -eq 0 ]
 		then
 			print_time_elapsed $start_sec
 			if [ -f "${_script}.inject_error" ]; then
@@ -182,7 +188,6 @@ do_test() {
 			succeed "succeeded\n"
 			_fail=0
 		else
-			exit_code=$?  # Capture the exit code from the script
 			if [ $exit_code -eq $SKIP ]; then
 				warn "skipping"
 				save_log
