@@ -424,6 +424,41 @@ print_warning() {
 	echo "If you want to test local build, you need to install it first!"
 }
 
+build_test_list() {
+	local script
+	local path
+	local checkscript
+
+	TEST_SCRIPTS=()
+	if [ "x$TESTLIST" != "x" ]
+	then
+		for script in ${TESTLIST[@]}
+		do
+			if ! path=$(resolve_test_path "$script"); then
+				exit 1
+			fi
+			TEST_SCRIPTS+=("$path")
+		done
+	else
+		for script in $testdir/$prefix $testdir/$prefix*[^~]
+		do
+			[ -f "$script" ] || continue
+			checkscript="${script##*/}"
+			case $script in
+			*.broken | *.inject_error)
+				continue
+				;;
+			esac
+			if [ "$skipbigcase" == "all" ] &&
+			   grep -q "$checkscript" "$skipcheckfile"; then
+				continue
+			fi
+			TEST_SCRIPTS+=("$script")
+		done
+	fi
+	test_total=${#TEST_SCRIPTS[@]}
+}
+
 main() {
 	print_warning
 	do_setup
@@ -433,34 +468,15 @@ main() {
 		echo "Saving logs to $logdir"
 
 	do_test_ret=0
+	build_test_list
 
 	while true; do
-		if [ "x$TESTLIST" != "x" ]
-		then
-			for script in ${TESTLIST[@]}
-			do
-				if ! script_path=$(resolve_test_path "$script"); then
-					exit 1
-				fi
-				do_test "$script_path"
-			done
-		else
-			for script in $testdir/$prefix $testdir/$prefix*[^~]
-			do
-				checkscript="${script##*/}"
-				case $script in
-				*.broken | *.inject_error)
-					;;
-				*)
-					if grep -q "$checkscript" "$skipcheckfile"; then
-						if [ "$skipbigcase" == "all" ]; then
-							continue
-						fi
-					fi
-					do_test $script
-				esac
-			done
-		fi
+		test_index=0
+		for script in "${TEST_SCRIPTS[@]}"
+		do
+			test_index=$((test_index + 1))
+			do_test "$script"
+		done
 
 		let loop=$loop-1
 		if [ "$loop" == "0" ]; then
