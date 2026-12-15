@@ -345,7 +345,7 @@ wait_for_reshape_end() {
 
 	while true
 	do
-		sync_action=$(grep -Ec '(resync|recovery|reshape|check|repair) *=' /proc/mdstat)
+		sync_action=$(grep -Ec '(resync|recovery|reshape|check|repair) *=' /proc/mdstat || true)
 		if (( "$sync_action" != 0 )); then
 			sleep 2
 			deadline=0
@@ -477,8 +477,9 @@ check() {
 	;;
 	spares )
 		spares=$(tr '] ' '\012\012' < /proc/mdstat | grep -c '(S)' || exit 0)
-		[ $spares -ne $2 ] &&
+		if [ $spares -ne $2 ]; then
 			die "expected $2 spares, found $spares"
+		fi
 	;;
 	raid* | linear )
 		grep -sq "active $1 " /proc/mdstat ||
@@ -514,8 +515,9 @@ check() {
 		if grep -sq -E '(resync|recovery|reshape) *=' /proc/mdstat
 		then
 			incomplete=`grep / /sys/block/md*/md/sync_completed 2> /dev/null | sed '/^ *\([0-9]*\) \/ \1/d'`
-			[ -n "$incomplete" ] &&
+			if [ -n "$incomplete" ]; then
 				die "resync or recovery is happening!"
+			fi
 		fi
 	;;
 	wait )
@@ -527,7 +529,7 @@ check() {
 		# Wait 10 seconds for one of the actions appears in sync_action.
 		while [ $iterations -le 10 ]
 		do
-			sync_action=$(grep -Ec '(resync|recovery|reshape|check|repair) *=' /proc/mdstat)
+			sync_action=$(grep -Ec '(resync|recovery|reshape|check|repair) *=' /proc/mdstat || true)
 			if (( "$sync_action" == 0 )); then
 				sleep 2
 				iterations=$(( $iterations + 1 ))
@@ -558,8 +560,9 @@ check() {
 			die "no bitmap"
 	;;
 	nobitmap )
-		grep -sq "bitmap" /proc/mdstat &&
+		if grep -sq "bitmap" /proc/mdstat; then
 			die "bitmap present"
+		fi
 	;;
 	readonly )
 		grep -sq "read-only" /proc/mdstat ||
