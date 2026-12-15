@@ -182,8 +182,11 @@ do_test() {
 			if [ -f "${_script}.inject_error" ]; then
 				echo "dmesg checking is skipped because test inject error"
 			else
-				dmesg | grep -iq "error\|call trace\|segfault" | grep -v "systemd" &&
+				if dmesg | grep -i "error\|call trace\|segfault" |
+					grep -qv "systemd"
+				then
 					die "dmesg prints errors when testing $_basename!"
+				fi
 			fi
 			succeed "succeeded\n"
 			_fail=0
