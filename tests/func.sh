@@ -57,6 +57,11 @@ succeed() {
 
 # $1 is optional parameter, it shows why to save log
 save_log() {
+	# die() calls this with errexit active.  A failing mdadm or dmesg
+	# below must not cut the log short, nor replace the exit status
+	# that die() is about to use.
+	set +e
+
 	status=$1
 	logfile="$status""$_basename".log
 
@@ -83,8 +88,7 @@ save_log() {
 			# ignore saving external(external file, imsm...) bitmap
 			cat /proc/mdstat | grep -q "linear\|external" && return 0
 			md_disks=($($mdadm -D -Y ${array[@]} | grep "/dev/" | cut -d'=' -f2))
-			cat /proc/mdstat | grep -q "bitmap"
-			if [ $? -eq 0 ]
+			if cat /proc/mdstat | grep -q "bitmap"
 			then
 				echo "## $HOSTNAME: mdadm -X ${md_disks[@]}" >> $logdir/$logfile
 				$mdadm -X ${md_disks[@]} >> $logdir/$logfile

@@ -12,6 +12,11 @@ set_up_test()
 
 clean_up_test()
 {
+	# Runs from the EXIT trap: a failed step must not skip the rest of
+	# the cleanup, nor change the exit status of the test.  The array
+	# may be stopped already.
+	set +e
+
 	echo idle > /sys/block/md0/md/sync_action
 	mdadm -S $md0
 	rm -f $backup_file $backup_link $stale_backup

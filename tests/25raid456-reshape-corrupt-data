@@ -10,6 +10,10 @@ set_up_test()
 
 clean_up_test()
 {
+	# Runs from the EXIT trap: the array may be stopped already, which
+	# must not change the exit status of the test.
+	set +e
+
 	mdadm -S $md0
 }
 

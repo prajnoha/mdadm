@@ -40,11 +40,15 @@ killmonitor(){
 }
 
 tidyup(){
-       killmonitor
+       # A failed step must not skip the rest of the cleanup, nor change
+       # the exit status of the test.  11spare-migration calls this
+       # directly, so guard each step instead of using "set +e", which
+       # would leak into the rest of the test.
+       killmonitor || true
        mdadm -Ss || true
-       mdadm -Ss
+       mdadm -Ss || true
        mdadm --zero-superblock $devices || true
-       udevadm settle
+       udevadm settle || true
        rm -f $config
 }
 

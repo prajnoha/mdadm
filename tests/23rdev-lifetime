@@ -4,7 +4,11 @@ pid=""
 runtime=2
 
 clean_up_test() {
-	kill -9 $pid
+	# Runs from the EXIT trap: a failed step must not skip the rest of
+	# the cleanup, nor change the exit status of the test.
+	set +e
+
+	kill -9 $pid 2> /dev/null
 	echo clear > /sys/block/md0/md/array_state
 }
 

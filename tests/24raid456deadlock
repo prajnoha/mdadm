@@ -31,6 +31,11 @@ set_up_test()
 
 clean_up_test()
 {
+	# Runs from the EXIT trap: a failed step must not skip the rest of
+	# the cleanup, nor change the exit status of the test.  The helper
+	# processes below may have exited already.
+	set +e
+
 	echo $old > /proc/sys/vm/dirty_background_ratio
 
 	pkill -9 fio
