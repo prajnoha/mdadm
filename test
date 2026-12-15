@@ -134,13 +134,45 @@ mdadm() {
 	return $rv
 }
 
-print_time_elapsed() {
-	local start_sec=$1
-	local end_sec=$(date +%s)
+# Progress output: one line per test, with a counter, the test name, the
+# duration and the status.  The prefix is printed before the cleanup, so a
+# hang still shows which test was being prepared.
+TEST_NAME_WIDTH=44
 
-	local execution_time=$((end_sec - start_sec))
+now_ms() {
+	local ns
 
-	echo -ne "Execution time (seconds): ${execution_time} "
+	ns=$(date +%s%N 2> /dev/null)
+	case $ns in
+	'' | *[!0-9]*)
+		echo $(( $(date +%s) * 1000 ))
+		;;
+	*)
+		echo $(( ns / 1000000 ))
+		;;
+	esac
+}
+
+print_test_prefix() {
+	local index=$1
+	local total=$2
+	local label=$3
+	local pad dots
+
+	pad=$((TEST_NAME_WIDTH - ${#label}))
+	[ $pad -lt 1 ] && pad=1
+	printf -v dots '%*s' "$pad" ''
+	printf '[%3d/%3d] %s %s ' "$index" "$total" "$label" "${dots// /.}"
+}
+
+print_test_duration() {
+	printf '%8s  ' "$1"
+}
+
+format_duration() {
+	local ms=$1
+
+	printf '%d.%ds' $((ms / 1000)) $(((ms % 1000) / 100))
 }
 
 do_test() {
@@ -148,7 +180,12 @@ do_test() {
 	_basename=`basename $_script`
 	_broken=0
 
-	local start_sec=$(date +%s)
+	local label=${_script#$PWD/}
+
+	# A custom test directory outside $PWD is shown relative to itself.
+	[ "$label" == "$_script" ] && label=${_script#$testdir/}
+	local start_ms
+	local duration
 	local exit_code
 	local sanitizer_error=0
 
@@ -165,7 +202,7 @@ do_test() {
 			fi
 		fi
 
-		echo "Preparing $_script (cleanup log: $logdir/cleanup-$_basename.log)"
+		print_test_prefix "$test_index" "$test_total" "$label"
 		rm -f $targetdir/stderr
 		( set -x; do_clean ) > "$logdir/cleanup-$_basename.log" 2>&1
 		# do_clean runs mdadm through the wrapper, which leaves its
@@ -175,21 +212,20 @@ do_test() {
 		# source script in a subshell, so it has access to our
 		# namespace, but cannot change it.
 		control_system_speed_limit
-		echo -ne "$_script... "
+		start_ms=$(now_ms)
 		# Do not put this in an "if" condition: that would make the
 		# shell ignore "set -e" inside the test (POSIX), so a test
 		# would keep running after a command failed.
 		( set -ex ; . $_script ) &> $targetdir/log
 		exit_code=$?
+		duration=$(format_duration $(( $(now_ms) - start_ms )))
 		if sanitizer_error_detected; then
 			sanitizer_error=1
 		fi
 		if [ $exit_code -eq 0 -a $sanitizer_error -eq 0 ]
 		then
-			print_time_elapsed $start_sec
-			if [ -f "${_script}.inject_error" ]; then
-				echo "dmesg checking is skipped because test inject error"
-			else
+			print_test_duration "$duration"
+			if [ ! -f "${_script}.inject_error" ]; then
 				if dmesg | grep -i "error\|call trace\|segfault" |
 					grep -qv "systemd"
 				then
@@ -197,14 +233,17 @@ do_test() {
 				fi
 			fi
 			succeed "succeeded\n"
+			[ -f "${_script}.inject_error" ] &&
+				echo "    (dmesg check skipped: test injects errors)"
 			_fail=0
 		else
 			if [ $exit_code -eq $SKIP -a $sanitizer_error -eq 0 ]; then
+				print_test_duration "-"
 				warn "skipping\n"
 				save_log
 				_fail=0
 			else
-				print_time_elapsed $start_sec
+				print_test_duration "$duration"
 				if [ $sanitizer_error -eq 1 ]; then
 					save_log sanitizer
 				else
@@ -466,6 +505,7 @@ main() {
 	echo "Testing on linux-$(uname -r) kernel"
 	[ "$savelogs" == "1" ] &&
 		echo "Saving logs to $logdir"
+	echo "Cleanup traces: $logdir/cleanup-<test>.log"
 
 	do_test_ret=0
 	build_test_list
